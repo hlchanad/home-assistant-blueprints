@@ -222,7 +222,7 @@ variables:
   is_nighttime: '{{ now() >= today_at(nighttime_start) and now() <= today_at(nighttime_end) }}'
   is_sleeping_time: '{{ now() >= today_at(sleeping_time_start) and now() <= today_at(sleeping_time_end) }}'
 
-  kelvin: |
+  color_temp_kelvin: |
     {% if is_nighttime %}
       {{ nighttime_warmness }}
     {% elif is_sleeping_time %}
