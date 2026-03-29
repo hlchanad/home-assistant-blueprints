@@ -261,7 +261,7 @@ action:
             target:
               entity_id: !input light_id
             data:
-              kelvin: '{{ kelvin | int }}'
+              color_temp_kelvin: '{{ kelvin | int }}'
               brightness_pct: '{{ brightness | int }}'
 
       - alias: When motion is clear
@@ -299,7 +299,7 @@ action:
                 target:
                   entity_id: !input light_id
                 data:
-                  kelvin: '{{ kelvin | int }}'
+                  color_temp_kelvin: '{{ kelvin | int }}'
                   brightness_pct: '{{ brightness | int }}'
           - if:
               - condition: template
@@ -326,5 +326,5 @@ action:
             target:
               entity_id: !input light_id
             data:
-              kelvin: '{{ kelvin | int }}'
+              color_temp_kelvin: '{{ kelvin | int }}'
               brightness_pct: '{{ brightness | int }}'
