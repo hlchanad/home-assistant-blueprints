@@ -72,6 +72,8 @@ variables:
   detection_image: !input detection_image
   camera_entity: !input camera_entity
   condition_person: !input condition_person
+  condition_states: !input condition_states
+  notify_title: !input notify_title
 
 triggers:
   - trigger: state
