@@ -63,6 +63,23 @@ blueprint:
       default: "home"
       selector:
         text:
+    extra_condition_sensor:
+      name: Extra condition sensor (optional)
+      description: >
+        Optional binary sensor that ALSO allows the notification when its
+        state matches Extra condition states (e.g. a sleeping-time sensor).
+        The notification is sent when the person condition matches OR this
+        sensor matches. Leave empty to skip.
+      default: ""
+      selector:
+        entity:
+          domain: binary_sensor
+    extra_condition_states:
+      name: Extra condition states
+      description: Comma-separated states of the extra sensor that allow the notification.
+      default: "on"
+      selector:
+        text:
 
 mode: single
 max_exceeded: silent
@@ -73,6 +90,8 @@ variables:
   camera_entity: !input camera_entity
   condition_person: !input condition_person
   condition_states: !input condition_states
+  extra_condition_sensor: !input extra_condition_sensor
+  extra_condition_states: !input extra_condition_states
   notify_title: !input notify_title
 
 triggers:
@@ -84,7 +103,10 @@ conditions:
   - condition: template
     value_template: >
       {% set person = condition_person | default('', true) %}
-      {{ person == '' or states(person) in condition_states.split(',') | map('trim') | list }}
+      {% set person_ok = person != '' and states(person) in condition_states.split(',') | map('trim') | list %}
+      {% set extra = extra_condition_sensor | default('', true) %}
+      {% set extra_ok = extra != '' and states(extra) in extra_condition_states.split(',') | map('trim') | list %}
+      {{ (person == '' and extra == '') or person_ok or extra_ok }}
 
 actions:
   - variables:
