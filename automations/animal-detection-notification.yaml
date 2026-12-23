@@ -1,0 +1,122 @@
+blueprint:
+  name: Animal Detection Notification
+  description: >
+    When an animal/occupancy sensor turns on, send a notification with an
+    image. Two image modes: use a Frigate detection image (exact frame the
+    animal was detected in), or take a live camera snapshot. Parameterized;
+    contains no entity IDs or site-specific data.
+  domain: automation
+  input:
+    trigger_sensor:
+      name: Trigger sensor
+      description: Binary sensor that turns on when an animal is detected (e.g. a Frigate occupancy sensor).
+      selector:
+        entity:
+          domain: binary_sensor
+    detection_image:
+      name: Detection image (optional)
+      description: >
+        Optional image entity (e.g. a Frigate detection snapshot). When set,
+        its entity_picture is attached to the notification and no live
+        snapshot is taken. Leave empty to use a live camera snapshot instead.
+      default: ""
+      selector:
+        entity:
+          domain: image
+    camera_entity:
+      name: Camera (for live snapshot)
+      description: Camera to snapshot when no detection image is set.
+      default: ""
+      selector:
+        entity:
+          domain: camera
+    throttle_seconds:
+      name: Throttle (seconds)
+      description: Minimum seconds between notifications from this automation.
+      default: 30
+      selector:
+        number:
+          min: 0
+          max: 600
+    notify_target:
+      name: Notification target
+      description: Notify service to send to (e.g. mobile_app_your_phone).
+      selector:
+        entity:
+          domain: notify
+    notify_title:
+      name: Notification title
+      description: Title for the notification; the camera/sensor name is appended automatically.
+      default: "Animal detected"
+      selector:
+        text:
+    condition_person:
+      name: Person (optional)
+      description: Optional person entity; notification only sent when this person's state matches Allowed person states. Leave empty for no condition.
+      default: ""
+      selector:
+        entity:
+          domain: person
+    condition_states:
+      name: Allowed person states
+      description: Comma-separated states that allow the notification (e.g. home, sleeping).
+      default: "home"
+      selector:
+        text:
+
+mode: single
+max_exceeded: silent
+
+variables:
+  trigger_sensor: !input trigger_sensor
+  detection_image: !input detection_image
+  camera_entity: !input camera_entity
+  condition_person: !input condition_person
+
+triggers:
+  - trigger: state
+    entity_id: !input trigger_sensor
+    to: "on"
+
+conditions:
+  - condition: template
+    value_template: >
+      {% set person = condition_person | default('', true) %}
+      {{ person == '' or states(person) in condition_states.split(',') | map('trim') | list }}
+
+actions:
+  - variables:
+      source_name: >
+        {{ (state_attr(detection_image, 'friendly_name') if detection_image != ''
+            else state_attr(camera_entity, 'friendly_name')) or trigger_sensor }}
+  - choose:
+      # Mode 1: detection image (e.g. Frigate) — exact detection frame, no live grab.
+      - conditions:
+          - condition: template
+            value_template: "{{ detection_image != '' }}"
+        sequence:
+          - service: !input notify_target
+            data:
+              message: "{{ source_name }} detected an animal."
+              data:
+                title: "{{ notify_title }} - {{ source_name }}"
+                image: "{{ state_attr(detection_image, 'entity_picture') }}"
+      # Mode 2: live camera snapshot.
+      - conditions:
+          - condition: template
+            value_template: "{{ detection_image == '' and camera_entity != '' }}"
+        sequence:
+          - service: camera.snapshot
+            target:
+              entity_id: !input camera_entity
+            data:
+              filename: "/tmp/animal_detection_{{ trigger_sensor | replace('.', '_') }}.jpg"
+          - service: !input notify_target
+            data:
+              message: "{{ source_name }} detected an animal."
+              data:
+                title: "{{ notify_title }} - {{ source_name }}"
+                image: "/tmp/animal_detection_{{ trigger_sensor | replace('.', '_') }}.jpg"
+  # Throttle: while this delay runs, mode: single ignores further triggers.
+  - delay:
+      seconds: !input throttle_seconds
